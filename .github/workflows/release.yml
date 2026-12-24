@@ -76,7 +76,10 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       matrix:
-        series: [rutm, rutx]
+        include:
+          - { rutos: '7.19', series: rutm }
+          - { rutos: '7.27', series: rutm }
+          - { rutos: '7.27', series: rutx }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -88,10 +91,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: rutos/build.sh ${{ matrix.series }}
+      - run: rutos/build.sh ${{ matrix.rutos }}/${{ matrix.series }}
       - uses: actions/upload-artifact@v4
         with:
-          name: bundle-rutos-${{ matrix.series }}
+          name: bundle-rutos-${{ matrix.rutos }}-${{ matrix.series }}
           path: bundles/*.tar.gz
 
   publish:
@@ -112,7 +115,7 @@ jobs:
           RUTOS: ${{ needs.notes.outputs.rutos }}
         run: |
           cd files
-          [ "$(ls *.tar.gz | wc -l)" = $((12 + 2 * RUTOS)) ]
+          [ "$(ls *.tar.gz | wc -l)" = $((12 + 3 * RUTOS)) ]
           sha256sum *.tar.gz > SHA256SUMS
           case $VERSION in *-*) pre=--prerelease ;; *) pre= ;; esac
           gh release create "$VERSION" *.tar.gz SHA256SUMS --target "$COMMIT" \

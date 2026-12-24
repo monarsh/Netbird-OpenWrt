@@ -45,20 +45,20 @@ The workflow builds all sets, creates the tag and publishes the release.
 - `net/netbird/`: package, init script, patch.
 - `luci-app-netbird/`: LuCI page and its backend `/usr/libexec/netbird-luci`.
 - `build.sh`: downloads the official SDKs and builds the packages.
-- `rutos/`: packages for Teltonika RUTM and RUTX. `rutos/build.sh rutm|rutx` builds one
-  series without the Teltonika SDK.
+- `rutos/`: packages for Teltonika RUTM and RUTX. `rutos/build.sh 7.27/rutm|7.27/rutx|7.19/rutm`
+  builds one bundle without the Teltonika SDK.
   - `patches/`: only for RutOS. `netbird/`: init script, `netbird-connect`, `netbird-status`.
   - `vuci-app-netbird-api/`: Lua API. `vuci-app-netbird-ui/`: Vue page. `scripts/`: install scripts.
 
 ## Changes in v1.1.0-beta.1
 
-1. New: packages for the Teltonika RUTM and RUTX series with RutOS 7.27, with a page in
-   Services > VPN > NetBird.
+1. New: packages for the Teltonika RUTM (RutOS 7.27 and 7.19) and RUTX (RutOS 7.27)
+   series, with a page in Services > VPN > NetBird.
 2. The release workflow builds the RutOS bundles and accepts an optional commit ID.
 
 Limits:
 
-- Tested in virtual machines with the RutOS files (RUTM 7.27.1, RUTX 7.27.2), not on real routers.
+- Tested in virtual machines with the RutOS files (RUTM 7.19 and 7.27.1, RUTX 7.27.2), not on real routers.
 - The packages have no Teltonika signature. Install them with SSH.
 - A RutOS firmware upgrade removes the packages. Install them again after it.
 
@@ -80,6 +80,10 @@ These changes are in `v1.0.0`.
 - All RUTM models use one firmware: MT7621, `mipsle` softfloat, kernel 6.12.
 - All RUTX models use one firmware: IPQ40xx, ARMv7 with NEON, kernel 6.6.
 - Both have fw3, iptables-legacy, mwan3 and the same web interface files.
+- RUTM 7.19 is different from 7.27: OpenWrt package format, architecture `mipsel_24kc`,
+  kernel 6.6 without IPv6 NAT, no event `firewall.restart`. `netbird-connect` disables IPv6
+  if IPv6 NAT is missing. `rutos/7.19/` adds a hotplug script that sends the event.
+  Teltonika changed the format in 7.26. Versions 7.20 to 7.25 are not checked.
 - RUT2M (RUT200, RUT241, RUT260) cannot hold NetBird. RutOS 7.20 leaves 4.2 MB of the
   16 MB flash free. The NetBird binary needs 9.4 MB with the strongest xz compression.
   The kernel has no USB storage driver. These routers have 128 MB of memory.
@@ -105,7 +109,8 @@ These changes are in `v1.0.0`.
   - NetBird uses about 54 MB of memory.
   - The same tests pass on RUTX: RutOS 7.27.2 files in an ARMv7 virtual machine (256 MB,
     OpenWrt kernel 6.6). NetBird uses about 48 MB of memory there. The browser login
-    address and the reinstallation were tested on RUTM only.
+    address and the reinstallation were tested on RUTM 7.27 only.
+  - The same tests pass on RUTM 7.19 (OpenWrt kernel 6.6): about 52 MB of memory.
   - NetBird iptables tests pass. Three IPv6 tests cannot run: they need `veth`.
   - Not tested: real routers, a mobile connection, mwan3 with more than one WAN, exit node,
     routes to the LAN, installation from the web page.

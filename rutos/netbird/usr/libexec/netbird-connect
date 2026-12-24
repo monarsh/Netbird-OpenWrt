@@ -77,6 +77,13 @@ for opt in disable_dns disable_client_routes disable_server_routes \
 	set -- "$@" "--$(echo "$opt" | tr _ -)=$v"
 done
 
+# RutOS 7.19 has no IPv6 NAT. NetBird cannot start its IPv6 firewall without it.
+if ip6tables -t nat -S >/dev/null 2>&1; then
+	set -- "$@" --disable-ipv6=false
+else
+	set -- "$@" --disable-ipv6=true
+fi
+
 # A key file keeps the key out of the process list.
 config_get v main setup_key
 if [ -n "$v" ]; then

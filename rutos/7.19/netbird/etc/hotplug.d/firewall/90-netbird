@@ -1,0 +1,10 @@
+#!/bin/sh
+# A firewall restart removes the NetBird rules. Newer RutOS versions send the
+# event firewall.restart, and the init script restarts NetBird. Send it here.
+
+[ "$ACTION" = add ] || exit 0
+[ "$(uci -q get netbird.main.enabled)" = 1 ] || exit 0
+[ "$(uci -q get netbird.main.disable_firewall)" = 1 ] && exit 0
+pgrep -f "netbird service run" >/dev/null || exit 0
+iptables -w -n -L NETBIRD-ACL-INPUT >/dev/null 2>&1 ||
+	ubus call service event '{"type": "firewall.restart", "data": {}}'
