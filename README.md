@@ -35,16 +35,20 @@ OpenWrt 25.12:
 
 Then open LuCI > Services > NetBird.
 
-## Teltonika RUTM series (RutOS 7.27)
+## Teltonika RUTM and RUTX series (RutOS 7.27)
 
-One bundle, `netbird-*-rutos-7.27-rutm.tar.gz`, is for all RUTM models.
-It is tested with the RutOS 7.27.1 files in a virtual machine, not on a real router.
-Do not use it on RUT, RUTX or other series.
+| Series | Bundle |
+|---|---|
+| All RUTM models | `netbird-*-rutos-7.27-rutm.tar.gz` |
+| All RUTX models | `netbird-*-rutos-7.27-rutx.tar.gz` |
+
+They are tested with the RutOS 7.27.1 (RUTM) and 7.27.2 (RUTX) files in virtual
+machines, not on real routers. Do not use them on other series.
 
 1. Copy the bundle to `/tmp` on the router. Connect with SSH as `root`.
 2. Run these commands:
 
-       cd /tmp && tar xzf netbird-*-rutm.tar.gz
+       cd /tmp && tar xzf netbird-*-rutos-7.27-rut*.tar.gz
        opkg install ./netbird_*.ipk ./vuci-app-netbird-api_*.ipk ./vuci-app-netbird-ui_*.ipk
 
 3. Open the web page > Services > VPN > NetBird. Set Enable and click Save & Apply.
@@ -59,7 +63,7 @@ Teltonika signature. A firmware upgrade removes them: install them again after i
 The script puts packages in `dist/` and archives in `bundles/`.
 It needs Go 1.26 or later on the build host.
 
-`rutos/build.sh` builds the RUTM bundle. It also needs Node.js 20 or later.
+`rutos/build.sh rutm` or `rutos/build.sh rutx` builds one RutOS bundle. It also needs Node.js 20 or later.
 
 ## Versions
 

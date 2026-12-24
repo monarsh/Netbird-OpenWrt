@@ -6,7 +6,7 @@
   It is published only after the owner runs the release workflow. Check the GitHub
   releases page for the actual state.
 - `v1.0.0-beta.1` was never published. GitHub had no pre-release, draft or tag to delete.
-- Pre-release `v1.1.0-beta.1` (Teltonika RUTM) is prepared on `main`, not published.
+- Pre-release `v1.1.0-beta.1` (Teltonika RUTM and RUTX) is prepared on `main`, not published.
   To publish `v1.0.0` without this work, start the workflow with the commit
   `0556744a370b4e9e97279393a2f09fde94efee4d`. The newest commit is for `v1.1.0-beta.1`.
 - The repository is now `monarsh/OpenWrt-RutOS-Netbird-LuCI-VuCI`. In the session
@@ -45,19 +45,20 @@ The workflow builds all sets, creates the tag and publishes the release.
 - `net/netbird/`: package, init script, patch.
 - `luci-app-netbird/`: LuCI page and its backend `/usr/libexec/netbird-luci`.
 - `build.sh`: downloads the official SDKs and builds the packages.
-- `rutos/`: packages for Teltonika RUTM. `rutos/build.sh` builds them without the Teltonika SDK.
+- `rutos/`: packages for Teltonika RUTM and RUTX. `rutos/build.sh rutm|rutx` builds one
+  series without the Teltonika SDK.
   - `patches/`: only for RutOS. `netbird/`: init script, `netbird-connect`, `netbird-status`.
   - `vuci-app-netbird-api/`: Lua API. `vuci-app-netbird-ui/`: Vue page. `scripts/`: install scripts.
 
 ## Changes in v1.1.0-beta.1
 
-1. New: packages for the Teltonika RUTM series with RutOS 7.27, with a page in
+1. New: packages for the Teltonika RUTM and RUTX series with RutOS 7.27, with a page in
    Services > VPN > NetBird.
-2. The release workflow builds the RUTM bundle and accepts an optional commit ID.
+2. The release workflow builds the RutOS bundles and accepts an optional commit ID.
 
 Limits:
 
-- Tested in a virtual machine with the RutOS 7.27.1 files, not on a real RUTM.
+- Tested in virtual machines with the RutOS files (RUTM 7.27.1, RUTX 7.27.2), not on real routers.
 - The packages have no Teltonika signature. Install them with SSH.
 - A RutOS firmware upgrade removes the packages. Install them again after it.
 
@@ -76,7 +77,12 @@ These changes are in `v1.0.0`.
 
 ## RutOS facts
 
-- All RUTM models use one firmware: MT7621, `mipsle` softfloat, fw3, iptables-legacy, mwan3.
+- All RUTM models use one firmware: MT7621, `mipsle` softfloat, kernel 6.12.
+- All RUTX models use one firmware: IPQ40xx, ARMv7 with NEON, kernel 6.6.
+- Both have fw3, iptables-legacy, mwan3 and the same web interface files.
+- RUT2M (RUT200, RUT241, RUT260) cannot hold NetBird. RutOS 7.20 leaves 4.2 MB of the
+  16 MB flash free. The NetBird binary needs 9.4 MB with the strongest xz compression.
+  The kernel has no USB storage driver. These routers have 128 MB of memory.
 - Only `/etc` and `/usr/local` are writable. `opkg` installs in `/usr/local`.
 - The kernel has no `xt_addrtype` and no nftables NAT. `200-no-addrtype.patch` adds
   `NB_NO_ADDRTYPE`. With it, the rule for redirected traffic matches the NetBird
@@ -97,8 +103,11 @@ These changes are in `v1.0.0`.
   - Pass: install, reinstall, uninstall, start at boot, page, wrong input, enable, disable,
     browser login address, setup key, logout, traffic in both directions, firewall restart.
   - NetBird uses about 54 MB of memory.
+  - The same tests pass on RUTX: RutOS 7.27.2 files in an ARMv7 virtual machine (256 MB,
+    OpenWrt kernel 6.6). NetBird uses about 48 MB of memory there. The browser login
+    address and the reinstallation were tested on RUTM only.
   - NetBird iptables tests pass. Three IPv6 tests cannot run: they need `veth`.
-  - Not tested: a real RUTM, a mobile connection, mwan3 with more than one WAN, exit node,
+  - Not tested: real routers, a mobile connection, mwan3 with more than one WAN, exit node,
     routes to the LAN, installation from the web page.
 
 - x86_64 virtual machines, all four OpenWrt releases: install and LuCI buttons pass.
@@ -118,7 +127,7 @@ These changes are in `v1.0.0`.
 - The owner must confirm fix 3 on the NanoPi R5S-LTS. Fix 2 works there: login passes.
 - The release workflow has not run yet.
 - No test of a full connection to peers on OpenWrt. It passes on RutOS.
-- The owner must test `v1.1.0-beta.1` on a real RUTM.
+- The owner must test `v1.1.0-beta.1` on a real RUTM and a real RUTX.
 - Exit node with mwan3 is not tested. mwan3 can change the mark, which can cause
   a routing loop.
 - Official OpenWrt has no R2S image for 19.07, and R5S and CLT-R30B1 images only

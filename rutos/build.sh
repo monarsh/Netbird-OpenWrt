@@ -1,12 +1,19 @@
 #!/bin/bash
-# Build the RutOS packages for the Teltonika RUTM series.
+# Build the RutOS packages for one Teltonika series: rutos/build.sh rutm|rutx
 # Needs: Go >= 1.26, Node.js >= 20, npm, curl, patch, ar, tar, gzip.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 TOP=$(dirname "$HERE")
 CACHE=${WORK:-$TOP/work}/src
 GO=${NETBIRD_GO:-go}
-ARCH=mips32r2el-1004kc-nf
+SERIES=${1:-}
+case $SERIES in
+	# MediaTek MT7621, without a floating point unit.
+	rutm) ARCH=mips32r2el-1004kc-nf GOENV=(GOARCH=mipsle GOMIPS=softfloat) ;;
+	# Qualcomm IPQ40xx, Cortex-A7.
+	rutx) ARCH=cortexa7hf-neon-vfpv4 GOENV=(GOARCH=arm GOARM=7) ;;
+	*) echo "Usage: $0 rutm|rutx" >&2; exit 2 ;;
+esac
 RELEASE=1
 UI_VERSION=1.0.0
 
@@ -59,10 +66,9 @@ EOF
 	(cd "$b" && ar rcD "$BUILD/out/$1_$2_$3.ipk" debian-binary control.tar.gz data.tar.gz)
 }
 
-# The MT7621 has no floating point unit.
 cp -r "$HERE/netbird" "$BUILD/root/netbird"
 mkdir -p "$BUILD/root/netbird/usr/bin"
-(cd "$SRC" && CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat "$GO" build -trimpath \
+(cd "$SRC" && env CGO_ENABLED=0 GOOS=linux "${GOENV[@]}" "$GO" build -trimpath \
 	-ldflags "-s -w -X github.com/netbirdio/netbird/version.version=$VERSION" \
 	-o "$BUILD/root/netbird/usr/bin/netbird" ./client)
 ipk netbird "$VERSION-r$RELEASE" $ARCH net \
@@ -84,7 +90,7 @@ sed -i "s|@VIEW@|$view|" "$page/usr/share/vuci/menu.d/netbird.json"
 ipk vuci-app-netbird-ui "$UI_VERSION-r$RELEASE" all web/ui \
 	"vuci-app-netbird-api, vuci-ui-core" "NetBird page for the RutOS web interface"
 
-name=netbird-$VERSION-$RELEASE-rutos-7.27-rutm.tar.gz
+name=netbird-$VERSION-$RELEASE-rutos-7.27-$SERIES.tar.gz
 tar czf "$TOP/bundles/$name" -C "$BUILD/out" .
 ls -l "$BUILD/out"
 echo "OK bundles/$name"
