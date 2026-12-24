@@ -1,0 +1,135 @@
+#!/bin/sh
+# Backend of luci-app-netbird. "connect" starts a background worker because
+# "netbird up" blocks until an SSO login is complete.
+
+. /lib/functions.sh
+
+NB=/usr/bin/netbird
+INIT=/etc/init.d/netbird
+SOCK=/var/run/netbird.sock
+UPLOG=/var/run/netbird-up.log
+UPPID=/var/run/netbird-up.pid
+KEYFILE=/var/run/netbird-setup.key
+
+daemon_running() {
+	pgrep -f "^$NB service run" >/dev/null 2>&1
+}
+
+up_running() {
+	[ -s "$UPPID" ] && grep -q netbird "/proc/$(cat "$UPPID")/cmdline" 2>/dev/null
+}
+
+stop_up() {
+	local i=0 pid
+	if up_running; then
+		pid="$(cat "$UPPID")"
+		kill "$pid" 2>/dev/null
+		while kill -0 "$pid" 2>/dev/null && [ $i -lt 5 ]; do sleep 1; i=$((i + 1)); done
+	fi
+	rm -f "$UPPID" "$KEYFILE"
+}
+
+start_daemon() {
+	local i=0
+	while [ $i -lt 15 ]; do
+		# procd ignores this if the service already runs.
+		"$INIT" start
+		daemon_running && [ -S "$SOCK" ] && return 0
+		sleep 1
+		i=$((i + 1))
+	done
+	return 1
+}
+
+stop_daemon() {
+	local i=0
+	"$INIT" stop
+	while daemon_running && [ $i -lt 15 ]; do sleep 1; i=$((i + 1)); done
+}
+
+# "down" can block while the daemon tries to reach the server.
+down() {
+	local i=0 pid
+	"$NB" down 2>&1 &
+	pid=$!
+	while kill -0 $pid 2>/dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i + 1)); done
+	kill $pid 2>/dev/null
+	return 0
+}
+
+run() {
+	"$@" &
+	CHILD=$!
+	wait $CHILD
+}
+
+worker() {
+	local v opt
+	exec >"$UPLOG" 2>&1
+	trap 'kill $CHILD 2>/dev/null; exit 143' TERM
+
+	start_daemon || { echo "NetBird service did not start"; return 1; }
+	config_load netbird
+	set -- up --no-browser
+
+	config_get v main management_url
+	[ -n "$v" ] && set -- "$@" --management-url "$v"
+	config_get v main hostname
+	[ -n "$v" ] && set -- "$@" --hostname "$v"
+	config_get v main interface_name wt0
+	set -- "$@" --interface-name "$v"
+	config_get v main wireguard_port 51820
+	set -- "$@" --wireguard-port "$v"
+
+	for opt in disable_dns disable_client_routes disable_server_routes \
+		disable_firewall block_lan_access block_inbound allow_server_ssh; do
+		config_get_bool v main "$opt" 0
+		[ "$v" = 1 ] && v=true || v=false
+		set -- "$@" "--$(echo "$opt" | tr _ -)=$v"
+	done
+
+	# A key file keeps the key out of the process list.
+	config_get v main setup_key
+	if [ -n "$v" ]; then
+		( umask 077; printf '%s' "$v" > "$KEYFILE" )
+		set -- "$@" --setup-key-file "$KEYFILE"
+	fi
+
+	# "up" does not change the settings of a connected client.
+	run "$NB" down >/dev/null 2>&1
+	run "$NB" "$@"
+	echo "exit code: $?"
+	rm -f "$UPPID" "$KEYFILE"
+}
+
+info() {
+	local enabled=false running=false connecting=false status=
+	"$INIT" enabled && enabled=true
+	up_running && connecting=true
+	if daemon_running; then
+		running=true
+		[ -S "$SOCK" ] && status="$("$NB" status --json 2>/dev/null)"
+	fi
+	case "$status" in "{"*) ;; *) status=null ;; esac
+	printf '{"enabled":%s,"running":%s,"connecting":%s,"status":%s}\n' \
+		"$enabled" "$running" "$connecting" "$status"
+}
+
+case "$1" in
+info) info ;;
+log) [ -f "$UPLOG" ] && tail -n 40 "$UPLOG"; exit 0 ;;
+connect)
+	stop_up
+	( umask 077; : > "$UPLOG" )
+	# rpcd leaks its pipes to this script and waits until they are closed.
+	# start-stop-daemon -b closes them for the worker.
+	start-stop-daemon -S -b -m -p "$UPPID" -x "$0" -- worker
+	for i in 1 2 3; do [ -s "$UPPID" ] && break; sleep 1; done
+	;;
+worker) worker ;;
+disconnect) stop_up; down ;;
+logout) stop_up; "$NB" logout 2>&1 ;;
+service_start) "$INIT" enable; start_daemon ;;
+service_stop) stop_up; "$INIT" disable; stop_daemon ;;
+*) echo "usage: $0 info|log|connect|disconnect|logout|service_start|service_stop" >&2; exit 1 ;;
+esac

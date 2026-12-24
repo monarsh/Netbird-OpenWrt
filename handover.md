@@ -1,0 +1,62 @@
+# Handover
+
+## Current state
+
+- Version: `v1.0.0-beta.1` (pre-release). There is no production release yet.
+- NetBird 0.85.2, package release 3. `luci-app-netbird` 1.0.0-1.
+- 12 package sets: OpenWrt 19.07.5, 21.02.7, 23.05.6, 25.12.7 for
+  `aarch64_generic`, `aarch64_cortex-a53`, `x86_64`.
+
+## Rules from the owner
+
+1. Use semantic versioning.
+2. Publish each fix or change as a pre-release with a tag (`v1.0.0-beta.2`, ...).
+3. Release a production version only when the owner asks for it.
+4. A production version concludes its pre-releases. Write its notes in `releases.md`.
+5. After each fix or change: update this file, commit, and push to `main`.
+6. GitHub Actions, if needed: use a self-hosted runner while the repository is
+   private, and a GitHub-hosted runner if it is public.
+7. Reply to the owner in Simplified Technical English: answer first, then the
+   reason, then the steps. Maximum 15 lines, 20 words in a sentence.
+
+## Files
+
+- `net/netbird/`: package, init script, patch.
+- `luci-app-netbird/`: LuCI page and its backend `/usr/libexec/netbird-luci`.
+- `build.sh`: downloads the official SDKs and builds the packages.
+
+## Changes in v1.0.0-beta.1
+
+1. First packages and LuCI page.
+2. Fix: `context deadline exceeded` on routers with mwan3. The default NetBird mark
+   `0x1bd00` with the mwan3 mask `0x3f00` is `0x3d00`, a mwan3 blackhole rule.
+   The init script sets `NB_FWMARK_BASE=0x1000000`.
+3. Fix: `Extension MASQUERADE revision 0 not supported` on 25.12 with mwan3.
+   mwan3 installs `iptables-nft`, and NetBird then selects iptables. The patch
+   `100-prefer-nftables.patch` adds `NB_PREFER_NFTABLES`. The init script sets it
+   on systems with fw4.
+
+## Test results
+
+- x86_64 virtual machines, all four OpenWrt releases: install and LuCI buttons pass.
+- NetBird privileged firewall tests pass on all four. Not run: performance tests,
+  and tests that need network namespaces or `veth`, which these kernels lack.
+- 25.12 with mwan3 dependencies: the MASQUERADE error occurs without the patch
+  setting and does not occur with it.
+- ARM packages: the binaries start in an emulator. No test on ARM kernels here.
+
+## Open items
+
+- The owner must confirm fix 3 on the NanoPi R5S-LTS. Fix 2 works there: login passes.
+- No test of a full connection to peers.
+- Exit node with mwan3 is not tested. mwan3 can change the mark, which can cause
+  a routing loop.
+- Official OpenWrt has no R2S image for 19.07, and R5S and CLT-R30B1 images only
+  in 25.12. Other firmware must supply matching `kmod-wireguard` and `kmod-tun`.
+
+## Notes for the build
+
+- The SDKs contain links to tools of the build server. `build.sh` replaces them.
+- `rpcd` leaks its pipes to programs that it starts. The LuCI backend must start
+  its worker with `start-stop-daemon -b`, or LuCI requests time out.
+- NetBird firewall tests need the build tag `privileged`.

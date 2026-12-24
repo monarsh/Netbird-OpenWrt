@@ -1,0 +1,22 @@
+{
+	"luci-app-netbird": {
+		"description": "Grant access to NetBird",
+		"read": {
+			"file": {
+				"/usr/libexec/netbird-luci info": [ "exec" ],
+				"/usr/libexec/netbird-luci log": [ "exec" ]
+			},
+			"uci": [ "netbird" ]
+		},
+		"write": {
+			"file": {
+				"/usr/libexec/netbird-luci connect": [ "exec" ],
+				"/usr/libexec/netbird-luci disconnect": [ "exec" ],
+				"/usr/libexec/netbird-luci logout": [ "exec" ],
+				"/usr/libexec/netbird-luci service_start": [ "exec" ],
+				"/usr/libexec/netbird-luci service_stop": [ "exec" ]
+			},
+			"uci": [ "netbird" ]
+		}
+	}
+}

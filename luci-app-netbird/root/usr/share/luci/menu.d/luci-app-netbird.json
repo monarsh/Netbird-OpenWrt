@@ -1,0 +1,14 @@
+{
+	"admin/services/netbird": {
+		"title": "NetBird",
+		"order": 90,
+		"action": {
+			"type": "view",
+			"path": "netbird/main"
+		},
+		"depends": {
+			"acl": [ "luci-app-netbird" ],
+			"uci": { "netbird": true }
+		}
+	}
+}

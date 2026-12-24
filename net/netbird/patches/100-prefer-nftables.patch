@@ -1,0 +1,29 @@
+--- a/client/firewall/create_linux.go
++++ b/client/firewall/create_linux.go
+@@ -33,6 +33,11 @@
+ // SkipNftablesEnv is the environment variable to skip nftables check
+ const SkipNftablesEnv = "NB_SKIP_NFTABLES_CHECK"
+ 
++// PreferNftablesEnv selects nftables when the kernel supports it, even if an
++// iptables client is installed. OpenWrt with fw4 needs this: packages such as
++// mwan3 install iptables-nft without the kernel modules that NetBird uses.
++const PreferNftablesEnv = "NB_PREFER_NFTABLES"
++
+ // errNoFirewallManager indicates no kernel firewall backend is present,
+ // as opposed to a backend that exists but failed to create or initialize.
+ var errNoFirewallManager = errors.New("no firewall manager found")
+@@ -155,6 +160,14 @@
+ 
+ // check returns the firewall type based on common lib checks. It returns UNKNOWN if no firewall is found.
+ func check() FWType {
++	if os.Getenv(PreferNftablesEnv) == "true" {
++		nf := nftables.Conn{}
++		if _, err := nf.ListTables(); err == nil {
++			return NFTABLES
++		}
++		log.Warnf("%s is set, but nftables is not available", PreferNftablesEnv)
++	}
++
+ 	useIPTABLES := false
+ 	var iptablesChains []string
+ 	ip, err := iptables.NewWithProtocol(iptables.ProtocolIPv4)
