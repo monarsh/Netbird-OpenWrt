@@ -1,0 +1,2 @@
+ubus send vuci.notify '{"event": "reload_routes"}'
+ubus call session reload_acls

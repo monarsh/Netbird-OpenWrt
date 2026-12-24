@@ -1,0 +1,69 @@
+--- a/client/firewall/iptables/dnat_linux.go
++++ b/client/firewall/iptables/dnat_linux.go
+@@ -25,10 +25,15 @@
+ 		"-p", strings.ToLower(protoForFamily(protocol, r.v6)),
+ 		"--dport", strconv.Itoa(int(originalPort)),
+ 		"-d", localAddr.String(),
+-		"-m", "addrtype", "--dst-type", "LOCAL",
+-		"-j", "DNAT",
+-		"--to-destination", ":" + strconv.Itoa(int(translatedPort)),
+ 	}
++	// The address above already limits the rule. Not all kernels have addrtype.
++	if !noAddrtype() {
++		dnatRule = append(dnatRule, "-m", "addrtype", "--dst-type", "LOCAL")
++	}
++	dnatRule = append(dnatRule,
++		"-j", "DNAT",
++		"--to-destination", ":"+strconv.Itoa(int(translatedPort)),
++	)
+ 
+ 	info := ruleInfo{
+ 		table: tableNat,
+--- a/client/firewall/iptables/filter_linux.go
++++ b/client/firewall/iptables/filter_linux.go
+@@ -5,6 +5,7 @@
+ import (
+ 	"fmt"
+ 	"net/netip"
++	"os"
+ 	"slices"
+ 	"strconv"
+ 	"strings"
+@@ -226,6 +227,27 @@
+ 	return nberrors.FormatErrorOrNil(merr)
+ }
+ 
++// noAddrtype reports whether the kernel has no xt_addrtype module, as in
++// Teltonika RutOS.
++func noAddrtype() bool {
++	return os.Getenv("NB_NO_ADDRTYPE") == "true"
++}
++
++// localDstMatch matches packets to this host. Without addrtype it matches the
++// overlay address only.
++func (r *family) localDstMatch() []string {
++	if noAddrtype() {
++		addr := r.wgIface.Address().IP
++		if r.v6 {
++			addr = r.wgIface.Address().IPv6
++		}
++		if addr.IsValid() {
++			return []string{"-d", addr.String()}
++		}
++	}
++	return []string{"-m", "addrtype", "--dst-type", "LOCAL"}
++}
++
+ // installFilterRule assembles and writes the iptables filter-chain
+ // rules for one filter rule, one per source match fragment. With
+ // destination empty the rules land in the peer ACL input chain and each
+@@ -276,8 +298,8 @@
+ 			mangleSpecs = slices.Clone(specs)
+ 			mangleSpecs = append(mangleSpecs,
+ 				"-i", r.wgIface.Name(),
+-				"-m", "addrtype", "--dst-type", "LOCAL",
+ 			)
++			mangleSpecs = append(mangleSpecs, r.localDstMatch()...)
+ 			if action == firewall.ActionDrop {
+ 				mangleSpecs = append(mangleSpecs,
+ 					"-m", "conntrack", "!", "--ctstate", "RELATED,ESTABLISHED",

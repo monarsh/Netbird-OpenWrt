@@ -1,0 +1,80 @@
+#!/bin/sh /etc/rc.common
+
+START=99
+STOP=10
+USE_PROCD=1
+
+# RutOS installs packages in /usr/local.
+ROOT=/usr/local
+[ -x "$ROOT/usr/bin/netbird" ] || ROOT=
+PROG=$ROOT/usr/bin/netbird
+LIBEXEC=$ROOT/usr/libexec
+RUN=/var/run/netbird
+
+start_service() {
+	local enabled
+
+	config_load netbird
+	config_get_bool enabled main enabled 0
+	# The web page makes this file to ask for a logout.
+	[ "$enabled" = 1 ] || [ -e "$RUN/req/logout" ] || return 0
+
+	# The web server can read RUN, but it can write only to RUN/req.
+	mkdir -p "$RUN/req" /etc/netbird
+	chown root:netbird "$RUN" "$RUN/req"
+	chmod 750 "$RUN"
+	chmod 770 "$RUN/req"
+	chmod 700 /etc/netbird
+
+	procd_open_instance daemon
+	procd_set_param command "$PROG" service run --log-file console
+	procd_set_param env NB_STATE_DIR="/etc/netbird"
+	# The default HOME is /, which is read-only on RutOS.
+	procd_append_param env HOME="/etc/netbird"
+	procd_append_param env NB_DISABLE_SSH_CONFIG="1"
+	procd_append_param env NB_DNS_STATE_FILE="/var/lib/netbird/state.json"
+	# The default 0x1bd00 matches a blackhole rule of mwan3 (mask 0x3f00).
+	procd_append_param env NB_FWMARK_BASE="0x1000000"
+	# RutOS uses iptables. Its kernel has no nftables NAT and no xt_addrtype.
+	procd_append_param env NB_SKIP_NFTABLES_CHECK="true"
+	procd_append_param env NB_NO_ADDRTYPE="true"
+	# RUTM routers have 256 MB of memory.
+	procd_append_param env GOGC="50"
+	procd_append_param env GOMEMLIMIT="64MiB"
+	procd_set_param respawn
+	procd_set_param stdout 1
+	procd_set_param stderr 1
+	procd_close_instance
+
+	procd_open_instance connect
+	procd_set_param command "$LIBEXEC/netbird-connect" "$PROG"
+	procd_close_instance
+
+	procd_open_instance status
+	procd_set_param command "$LIBEXEC/netbird-status" "$PROG"
+	procd_set_param respawn
+	procd_close_instance
+}
+
+# procd does not wait for the end of the daemon. A new daemon must not start
+# before the old one removed its interface and its firewall rules.
+service_stopped() {
+	local i=0
+	while pgrep -f "^$PROG service run" >/dev/null && [ $i -lt 20 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+	rm -f "$RUN/state" "$RUN/status.json" "$RUN/status.tmp"
+}
+
+reload_service() {
+	stop
+	start
+}
+
+service_triggers() {
+	procd_add_reload_trigger netbird
+	# A firewall restart (not a reload) removes the NetBird rules. RutOS sends
+	# this event after a restart.
+	procd_add_raw_trigger firewall.restart 2000 /etc/init.d/netbird restart
+}

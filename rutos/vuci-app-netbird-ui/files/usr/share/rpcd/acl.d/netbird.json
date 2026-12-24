@@ -1,0 +1,7 @@
+{
+	"services/vpn/netbird": {
+		"description": "NetBird configuration",
+		"read": { "api": [ "/netbird/*" ] },
+		"write": { "api": [ "/netbird/*" ] }
+	}
+}

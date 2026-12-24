@@ -1,0 +1,9 @@
+{
+	"services/vpn": { "title": "VPN", "index": 20 },
+	"services/vpn/netbird": {
+		"title": "NetBird",
+		"index": 115,
+		"view": "@VIEW@",
+		"acls": [ "services/vpn/netbird" ]
+	}
+}

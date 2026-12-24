@@ -1,0 +1,22 @@
+#!/bin/sh
+# Writes the NetBird status for the web page. NetBird gives the full status to
+# root only, and the web server is not root. The page asks with the file
+# req/status, so this does not use the CPU while nobody looks at the page.
+
+NB=${1:-/usr/local/usr/bin/netbird}
+RUN=/var/run/netbird
+export HOME=/etc/netbird
+
+umask 027
+while :; do
+	if [ -e "$RUN/req/status" ]; then
+		rm -f "$RUN/req/status"
+		if "$NB" status --json > "$RUN/status.tmp" 2>/dev/null; then
+			chown root:netbird "$RUN/status.tmp"
+			mv "$RUN/status.tmp" "$RUN/status.json"
+		else
+			rm -f "$RUN/status.tmp" "$RUN/status.json"
+		fi
+	fi
+	sleep 2
+done

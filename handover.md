@@ -6,7 +6,11 @@
   It is published only after the owner runs the release workflow. Check the GitHub
   releases page for the actual state.
 - `v1.0.0-beta.1` was never published. GitHub had no pre-release, draft or tag to delete.
-- The next fix is `v1.0.1-beta.1`. The next feature is `v1.1.0-beta.1`.
+- Pre-release `v1.1.0-beta.1` (Teltonika RUTM) is prepared on `main`, not published.
+  To publish `v1.0.0` without this work, start the workflow with the commit
+  `0556744a370b4e9e97279393a2f09fde94efee4d`. The newest commit is for `v1.1.0-beta.1`.
+- The repository is now `monarsh/OpenWrt-RutOS-Netbird-LuCI-VuCI`. In the session
+  that did this work, only the old name `monarsh/netbird-openwrt` had access.
 - NetBird 0.85.2, package release 3. `luci-app-netbird` 1.0.0-1.
 - 12 package sets: OpenWrt 19.07.5, 21.02.7, 23.05.6, 25.12.7 for
   `aarch64_generic`, `aarch64_cortex-a53`, `x86_64`.
@@ -31,6 +35,7 @@ Claude sessions cannot create tags or releases in this repository. They can push
    add `## <version>` to `releases.md`.
 2. Push to `main`.
 3. The owner opens Actions > Release > Run workflow and enters the version.
+   An optional commit ID builds an older commit.
 
 The workflow builds all sets, creates the tag and publishes the release.
 
@@ -40,6 +45,21 @@ The workflow builds all sets, creates the tag and publishes the release.
 - `net/netbird/`: package, init script, patch.
 - `luci-app-netbird/`: LuCI page and its backend `/usr/libexec/netbird-luci`.
 - `build.sh`: downloads the official SDKs and builds the packages.
+- `rutos/`: packages for Teltonika RUTM. `rutos/build.sh` builds them without the Teltonika SDK.
+  - `patches/`: only for RutOS. `netbird/`: init script, `netbird-connect`, `netbird-status`.
+  - `vuci-app-netbird-api/`: Lua API. `vuci-app-netbird-ui/`: Vue page. `scripts/`: install scripts.
+
+## Changes in v1.1.0-beta.1
+
+1. New: packages for the Teltonika RUTM series with RutOS 7.27, with a page in
+   Services > VPN > NetBird.
+2. The release workflow builds the RUTM bundle and accepts an optional commit ID.
+
+Limits:
+
+- Tested in a virtual machine with the RutOS 7.27.1 files, not on a real RUTM.
+- The packages have no Teltonika signature. Install them with SSH.
+- A RutOS firmware upgrade removes the packages. Install them again after it.
 
 ## Changes in v1.0.0-beta.1
 
@@ -54,7 +74,32 @@ These changes are in `v1.0.0`.
    `100-prefer-nftables.patch` adds `NB_PREFER_NFTABLES`. The init script sets it
    on systems with fw4.
 
+## RutOS facts
+
+- All RUTM models use one firmware: MT7621, `mipsle` softfloat, fw3, iptables-legacy, mwan3.
+- Only `/etc` and `/usr/local` are writable. `opkg` installs in `/usr/local`.
+- The kernel has no `xt_addrtype` and no nftables NAT. `200-no-addrtype.patch` adds
+  `NB_NO_ADDRTYPE`. With it, the rule for redirected traffic matches the NetBird
+  address of the router only, not its other local addresses.
+- NetBird gives the full status to root only. The web server is not root, so
+  `netbird-status` writes `/var/run/netbird/status.json` when the page asks.
+  The web server can write only to `/var/run/netbird/req`.
+- `/etc/init.d/netbird stop` removes the procd triggers. Use `restart` to stop a
+  disabled service, or the page cannot start it again.
+- `fw3 restart` removes the NetBird rules. RutOS then sends the event
+  `firewall.restart`, and the init script restarts NetBird.
+- The files of Teltonika have a restrictive licence. Do not put them in this repository.
+
 ## Test results
+
+- RutOS 7.27.1 files in a MIPS virtual machine (256 MB, OpenWrt kernel 6.12 without the
+  modules that RutOS lacks), with a local NetBird server and one Linux peer:
+  - Pass: install, reinstall, uninstall, start at boot, page, wrong input, enable, disable,
+    browser login address, setup key, logout, traffic in both directions, firewall restart.
+  - NetBird uses about 54 MB of memory.
+  - NetBird iptables tests pass. Three IPv6 tests cannot run: they need `veth`.
+  - Not tested: a real RUTM, a mobile connection, mwan3 with more than one WAN, exit node,
+    routes to the LAN, installation from the web page.
 
 - x86_64 virtual machines, all four OpenWrt releases: install and LuCI buttons pass.
 - NetBird privileged firewall tests pass on all four. Not run: performance tests,
@@ -67,7 +112,8 @@ These changes are in `v1.0.0`.
 
 - The owner must confirm fix 3 on the NanoPi R5S-LTS. Fix 2 works there: login passes.
 - The release workflow has not run yet.
-- No test of a full connection to peers.
+- No test of a full connection to peers on OpenWrt. It passes on RutOS.
+- The owner must test `v1.1.0-beta.1` on a real RUTM.
 - Exit node with mwan3 is not tested. mwan3 can change the mark, which can cause
   a routing loop.
 - Official OpenWrt has no R2S image for 19.07, and R5S and CLT-R30B1 images only

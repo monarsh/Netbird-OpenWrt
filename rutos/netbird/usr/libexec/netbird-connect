@@ -1,0 +1,102 @@
+#!/bin/sh
+# Connects NetBird with the settings of /etc/config/netbird. The init script
+# starts it together with the daemon. "netbird up" blocks until a browser login
+# is complete, so this must not run in the init script itself.
+
+. /lib/functions.sh
+
+NB=${1:-/usr/local/usr/bin/netbird}
+RUN=/var/run/netbird
+LOG=$RUN/connect.log
+STATE=$RUN/state
+KEYFILE=/var/run/netbird-setup.key
+CHILD=
+# netbird writes to HOME. procd sets it to /, which is read-only on RutOS.
+export HOME=/etc/netbird
+
+state() { echo "$1" > "$STATE"; }
+
+run() {
+	"$@" &
+	CHILD=$!
+	wait $CHILD
+}
+
+cleanup() {
+	[ -n "$CHILD" ] && kill "$CHILD" 2>/dev/null
+	rm -f "$KEYFILE" "$STATE"
+	exit 143
+}
+trap cleanup TERM INT
+
+# The web server reads these files.
+: > "$LOG"
+chown root:netbird "$LOG"
+chmod 640 "$LOG"
+exec >> "$LOG" 2>&1
+state starting
+chown root:netbird "$STATE"
+chmod 640 "$STATE"
+
+i=0
+until "$NB" status >/dev/null 2>&1 || [ -S /var/run/netbird.sock ]; do
+	[ $i -lt 30 ] || { echo "The NetBird service did not start"; state failed; exit 1; }
+	i=$((i + 1))
+	sleep 1
+done
+
+config_load netbird
+
+if [ -e "$RUN/req/logout" ]; then
+	rm -f "$RUN/req/logout"
+	state logout
+	run "$NB" logout
+	uci -q set netbird.main.enabled=0
+	uci -q commit netbird
+	rm -f "$STATE"
+	# This stops the daemon and this script. "stop" is not sufficient: it also
+	# removes the trigger that starts NetBird when the settings change.
+	/etc/init.d/netbird restart &
+	exit 0
+fi
+
+set -- up --no-browser
+config_get v main management_url
+[ -n "$v" ] && set -- "$@" --management-url "$v"
+config_get v main hostname
+[ -n "$v" ] && set -- "$@" --hostname "$v"
+config_get v main interface_name wt0
+set -- "$@" --interface-name "$v"
+config_get v main wireguard_port 51820
+set -- "$@" --wireguard-port "$v"
+
+for opt in disable_dns disable_client_routes disable_server_routes \
+	disable_firewall block_lan_access block_inbound allow_server_ssh; do
+	config_get_bool v main "$opt" 0
+	[ "$v" = 1 ] && v=true || v=false
+	set -- "$@" "--$(echo "$opt" | tr _ -)=$v"
+done
+
+# A key file keeps the key out of the process list.
+config_get v main setup_key
+if [ -n "$v" ]; then
+	( umask 077; printf '%s' "$v" > "$KEYFILE" )
+	set -- "$@" --setup-key-file "$KEYFILE"
+fi
+
+# The mobile connection can start after this script, so try again.
+delay=15
+while :; do
+	state connecting
+	# "up" does not change the settings of a connected client.
+	run "$NB" down >/dev/null 2>&1
+	run "$NB" "$@" && break
+	state waiting
+	echo "Next try in $delay seconds"
+	run sleep $delay
+	[ $delay -lt 240 ] && delay=$((delay * 2))
+	: > "$LOG"
+done
+CHILD=
+rm -f "$KEYFILE"
+state done
