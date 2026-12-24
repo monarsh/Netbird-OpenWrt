@@ -2,8 +2,11 @@
 
 ## Current state
 
-- Version: `v1.0.0-beta.1` (pre-release). The owner must start the release workflow to
-  publish it. There is no production release yet.
+- Version: `v1.0.0` (production), prepared on 2026-12-24. The owner asked for it.
+  It is published only after the owner runs the release workflow. Check the GitHub
+  releases page for the actual state.
+- `v1.0.0-beta.1` was never published. GitHub had no pre-release, draft or tag to delete.
+- The next fix is `v1.0.1-beta.1`. The next feature is `v1.1.0-beta.1`.
 - NetBird 0.85.2, package release 3. `luci-app-netbird` 1.0.0-1.
 - 12 package sets: OpenWrt 19.07.5, 21.02.7, 23.05.6, 25.12.7 for
   `aarch64_generic`, `aarch64_cortex-a53`, `x86_64`.
@@ -11,7 +14,7 @@
 ## Rules from the owner
 
 1. Use semantic versioning.
-2. Publish each fix or change as a pre-release with a tag (`v1.0.0-beta.2`, ...).
+2. Publish each fix or change as a pre-release with a tag (for example `v1.0.1-beta.1`).
 3. Release a production version only when the owner asks for it.
 4. A production version concludes its pre-releases. Write its notes in `releases.md`.
 5. After each fix or change: update this file, commit, and push to `main`.
@@ -39,6 +42,8 @@ The workflow builds all sets, creates the tag and publishes the release.
 - `build.sh`: downloads the official SDKs and builds the packages.
 
 ## Changes in v1.0.0-beta.1
+
+These changes are in `v1.0.0`.
 
 1. First packages and LuCI page.
 2. Fix: `context deadline exceeded` on routers with mwan3. The default NetBird mark
@@ -73,4 +78,6 @@ The workflow builds all sets, creates the tag and publishes the release.
 - The SDKs contain links to tools of the build server. `build.sh` replaces them.
 - `rpcd` leaks its pipes to programs that it starts. The LuCI backend must start
   its worker with `start-stop-daemon -b`, or LuCI requests time out.
+- `build.sh` downloads the NetBird source itself. The address that the SDK makes gave
+  error 403 in a clean build. One set of each OpenWrt release now builds from empty folders.
 - NetBird firewall tests need the build tag `privileged`.

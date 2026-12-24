@@ -46,6 +46,19 @@ fix_host_tools() {
 	touch "$1/staging_dir/host/.prereq-build"
 }
 
+# Some networks refuse the "?/file" address that the SDK makes from
+# PKG_SOURCE_URL. The SDK compares this file with PKG_HASH.
+fetch_source() {
+	local mk=$TOP/net/netbird/Makefile ver url f
+	ver=$(sed -n 's/^PKG_VERSION:=//p' "$mk")
+	url=$(sed -n 's/^PKG_SOURCE_URL:=//p' "$mk")
+	url=${url%\?}; url=${url//'$(PKG_VERSION)'/$ver}
+	f=$WORK/src/netbird-$ver.tar.gz
+	[ -f "$f" ] && return
+	curl -fsSL --retry 4 -o "$f.$$" "$url"
+	mv "$f.$$" "$f"
+}
+
 build() {
 	local id=$1 rel=${1%%/*} arch=${1#*/} url sum file sdk out p
 	url=$BASE/$rel/targets/$(target "$id")
@@ -58,6 +71,7 @@ build() {
 	fix_host_tools "$sdk"
 	rm -rf "$sdk/package/netbird" "$sdk/package/luci-app-netbird"
 	cp -r "$TOP/net/netbird" "$TOP/luci-app-netbird" "$sdk/package/"
+	fetch_source
 	rm -rf "$sdk/dl"; ln -s "$WORK/src" "$sdk/dl"
 	export FORCE_UNSAFE_CONFIGURE=1
 	# The SDK selects all packages and kernel modules by default.
@@ -86,5 +100,8 @@ bundle() {
 
 for id in ${*:-$ALL}; do
 	mkdir -p "$WORK/log"; log=$WORK/log/${id//\//-}.log
-	if (set -e; build "$id"; bundle "$id") >"$log" 2>&1; then echo "OK $id"; else echo "FAILED $id (see $log)"; exit 1; fi
+	# Bash ignores "set -e" inside "if" and "||", so get the status separately.
+	set +e; (set -e; build "$id"; bundle "$id") >"$log" 2>&1; rc=$?; set -e
+	[ $rc = 0 ] || { echo "FAILED $id (see $log)"; exit 1; }
+	echo "OK $id"
 done
