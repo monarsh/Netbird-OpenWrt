@@ -108,6 +108,11 @@ These changes are in `v1.0.0`.
   setting and does not occur with it.
 - ARM packages: the binaries start in an emulator. No test on ARM kernels here.
 
+- NanoPi R2S, FriendlyElec firmware 19.07.5 (kernel 5.10.2, `aarch64_cortex-a53`): release 3
+  installs and the service runs. `opkg` reports `kmod-ipt-nat6` as missing, but the kernel
+  has IPv6 NAT. Keep this dependency: on official OpenWrt, NetBird needs the module if
+  the network has IPv6 addresses. Login and traffic on this router are not confirmed.
+
 ## Open items
 
 - The owner must confirm fix 3 on the NanoPi R5S-LTS. Fix 2 works there: login passes.

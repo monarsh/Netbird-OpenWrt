@@ -12,6 +12,8 @@ OpenWrt releases: 19.07.5, 21.02.7, 23.05.6, 25.12.7.
 
 Get the bundle for your release and architecture from the GitHub releases page.
 On the router, `opkg print-architecture` or `apk --print-arch` shows the architecture.
+Always use that result: FriendlyElec firmware 19.07.5 for the NanoPi R2S uses
+`aarch64_cortex-a53`, not `aarch64_generic`.
 
 ## Install
 
@@ -21,6 +23,10 @@ OpenWrt 19.07, 21.02, 23.05:
 
     opkg update
     opkg install ./netbird_*.ipk ./luci-app-netbird_*.ipk
+
+FriendlyElec firmware can show `Cannot satisfy the following dependencies: kmod-ipt-nat6`.
+Its kernel contains this module, but `opkg` does not know it. If the next lines show
+`Configuring netbird`, the installation is complete. `ip6tables -t nat -L` must show no error.
 
 OpenWrt 25.12:
 
