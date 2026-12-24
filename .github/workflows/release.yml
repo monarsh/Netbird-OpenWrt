@@ -1,0 +1,80 @@
+name: Release
+
+# The owner starts this workflow. It builds all package sets, creates the tag
+# and publishes the release. A version with "-" is a pre-release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, for example v1.0.0-beta.1
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  notes:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the version and get its notes
+        run: |
+          echo "$VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'
+          case $VERSION in
+          *-*) file=handover.md; head="## Changes in $VERSION" ;;
+          *) file=releases.md; head="## $VERSION" ;;
+          esac
+          awk -v h="$head" '$0 == h {f=1; next} /^## / {f=0} f' "$file" > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "No notes: '$head' in $file"; exit 1; }
+          cat notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: notes
+          path: notes.md
+
+  build:
+    needs: notes
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        release: [19.07.5, 21.02.7, 23.05.6, 25.12.7]
+        arch: [aarch64_generic, aarch64_cortex-a53, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          cache: false
+      - run: sudo apt-get update && sudo apt-get install -y gawk unzip rsync file zstd
+      - run: ./build.sh "${{ matrix.release }}/${{ matrix.arch }}"
+      - if: failure()
+        run: tail -n 60 work/log/*.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle-${{ matrix.release }}-${{ matrix.arch }}
+          path: bundles/*.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd files
+          [ "$(ls *.tar.gz | wc -l)" = 12 ]
+          sha256sum *.tar.gz > SHA256SUMS
+          case $VERSION in *-*) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$VERSION" *.tar.gz SHA256SUMS --target "$GITHUB_SHA" \
+            --title "$VERSION" --notes-file notes.md $pre

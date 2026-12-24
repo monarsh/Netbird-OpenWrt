@@ -2,7 +2,8 @@
 
 ## Current state
 
-- Version: `v1.0.0-beta.1` (pre-release). There is no production release yet.
+- Version: `v1.0.0-beta.1` (pre-release). The owner must start the release workflow to
+  publish it. There is no production release yet.
 - NetBird 0.85.2, package release 3. `luci-app-netbird` 1.0.0-1.
 - 12 package sets: OpenWrt 19.07.5, 21.02.7, 23.05.6, 25.12.7 for
   `aarch64_generic`, `aarch64_cortex-a53`, `x86_64`.
@@ -14,13 +15,25 @@
 3. Release a production version only when the owner asks for it.
 4. A production version concludes its pre-releases. Write its notes in `releases.md`.
 5. After each fix or change: update this file, commit, and push to `main`.
-6. GitHub Actions, if needed: use a self-hosted runner while the repository is
-   private, and a GitHub-hosted runner if it is public.
+6. GitHub Actions: use a GitHub-hosted runner while the repository is public, and a
+   self-hosted runner if it is private. It is public since 2026-12-24.
 7. Reply to the owner in Simplified Technical English: answer first, then the
    reason, then the steps. Maximum 15 lines, 20 words in a sentence.
 
+## How to publish
+
+Claude sessions cannot create tags or releases in this repository. They can push to `main`.
+
+1. Add a section `## Changes in <version>` to this file. For a production version,
+   add `## <version>` to `releases.md`.
+2. Push to `main`.
+3. The owner opens Actions > Release > Run workflow and enters the version.
+
+The workflow builds all sets, creates the tag and publishes the release.
+
 ## Files
 
+- `.github/workflows/release.yml`: build and release on GitHub-hosted runners.
 - `net/netbird/`: package, init script, patch.
 - `luci-app-netbird/`: LuCI page and its backend `/usr/libexec/netbird-luci`.
 - `build.sh`: downloads the official SDKs and builds the packages.
@@ -48,6 +61,7 @@
 ## Open items
 
 - The owner must confirm fix 3 on the NanoPi R5S-LTS. Fix 2 works there: login passes.
+- The release workflow has not run yet.
 - No test of a full connection to peers.
 - Exit node with mwan3 is not tested. mwan3 can change the mark, which can cause
   a routing loop.
